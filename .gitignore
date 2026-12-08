@@ -1,0 +1,16 @@
+﻿node_modules/
+.env
+.env.*
+!.env.example
+dist/
+*.log
+
+data/demo-accounts.txt
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+data/demo-accounts.txt
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

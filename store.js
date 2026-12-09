@@ -55,6 +55,15 @@ if(!await one('SELECT id FROM settings'))await tx(async()=>{
 });
 
 export const keys=JSON.parse((await one("SELECT value FROM secrets WHERE name='vapid'")).value);
+const oldSettings=JSON.parse((await one('SELECT data FROM settings')).data);
+if(oldSettings.branch==='สาขา 3'){
+ const updated={...oldSettings,branch:'สาขาเคหะ'};
+ if(oldSettings.open==='10:00'&&oldSettings.close==='21:00'){
+  updated.close='20:00';
+  if(oldSettings.slots===Array.from({length:11},(_,i)=>(10+i)+':00').join(', '))updated.slots=Array.from({length:10},(_,i)=>(10+i)+':00').join(', ');
+ }
+ await run('UPDATE settings SET data=? WHERE id=1',JSON.stringify(updated));
+}
 export const unpack=row=>row&&({...JSON.parse(row.data),id:Number(row.id)});
 export const config=async()=>({customerTypeStep:true,...JSON.parse((await one('SELECT data FROM settings')).data)});
 export const users=async()=>(await all('SELECT id,login,role,data FROM users')).map(row=>({...unpack(row),login:row.login,role:row.role}));

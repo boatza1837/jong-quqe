@@ -2,3 +2,4 @@
 
 html[data-theme=light]{color-scheme:light}.pick input[type=radio]{appearance:none;border:1.5px solid var(--line);border-radius:50%;background:var(--panel);padding:0}.pick input[type=radio]:checked{border:5px solid var(--gold)}
 @media(max-width:600px){.booking-page header{height:auto}.booking-page nav{width:auto;max-width:100%;flex-wrap:wrap}.booking-page main,.booking-page header{padding-left:10px;padding-right:10px}.reserve-title{padding:22px 18px}.reserve-fields{padding:0 16px 22px}.reserve-fields section{padding:20px 0}.reserve-fields .pick{padding:14px;min-height:70px}.reserve-fields .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reserve-fields .chips button{min-width:0;padding:10px 7px}.reserve-fields .step{font-size:18px}.reserve-card{border-radius:16px}}
+.empty-time.closed-time{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel));color:var(--red);font-weight:700}

@@ -88,7 +88,8 @@ export async function availability(service,barber,day,walk=false,exclude=0,now=b
   if(!barber.active||!service.active||!service.staff.includes(barber.id))reason='งดบริการ';
   else if(!walk&&(!online(shop,now)||!barber.online))reason='ปิดรับจอง';
   else if(day===today&&time<=now.slice(11))reason='ผ่านแล้ว';
-  else if([shop,barber].some(value=>slots(value.weekly).includes(String(weekday)))||items.some(rule=>rule.kind==='closed'))reason='วันหยุด';
+  else if(slots(shop.weekly).includes(String(weekday))||items.some(rule=>rule.kind==='closed'&&!rule.staff))reason='ร้านปิด';
+  else if(slots(barber.weekly).includes(String(weekday))||items.some(rule=>rule.kind==='closed'&&rule.staff===barber.id))reason='ช่างหยุด';
   else if([shopShift,barberShift].some(value=>start<mins(value.open)||end>mins(value.close)))reason='นอกเวลาทำการ';
   else if(items.some(rule=>(rule.kind==='block'||(!walk&&rule.kind==='pause'))&&overlap(start,blockedEnd,mins(rule.open),mins(rule.close))))reason='ปิดช่วงเวลา';
   else if(barber.breakStart&&overlap(start,blockedEnd,mins(barber.breakStart),mins(barber.breakEnd)))reason='ช่างพัก';
@@ -111,10 +112,11 @@ export async function reminder(id,staff,day,time){
  if(due>Date.now())await notify('remind:'+id+':'+due,staff,{title:'ใกล้ถึงคิว',body:'อีก 10 นาที เริ่มบริการเวลา '+time,booking:id},due);
 }
 export async function autoSlots(service,day){
- const times=new Set();
+ const times=new Set(),reasons=[];
  const [shop,allRules,staff,busy]=await Promise.all([config(),rules(),users(),all("SELECT staff,start,finish FROM bookings WHERE day=? AND status NOT IN ('cancelled','no_show')",day)]);
  const barbers=staff.filter(value=>value.role==='staff'&&value.active&&value.online&&service.staff.includes(value.id));
- for(const barber of barbers)for(const slot of await availability(service,barber,day,false,0,bkk(),[shop,allRules,busy.filter(row=>Number(row.staff)===barber.id)]))if(!slot.reason)times.add(slot.time);
+ for(const barber of barbers)for(const slot of await availability(service,barber,day,false,0,bkk(),[shop,allRules,busy.filter(row=>Number(row.staff)===barber.id)])){if(!slot.reason)times.add(slot.time);else reasons.push(slot.reason)}
+ if(!times.size)return [{time:'',reason:!barbers.length?'ไม่มีช่างที่พร้อมรับบริการ':reasons.includes('ร้านปิด')?'ร้านปิด':reasons.includes('ปิดรับจอง')?'ปิดรับจอง':reasons[0]||'ไม่มีเวลาว่างในวันที่เลือก'}];
  return [...times].sort().map(time=>({time,reason:''}));
 }
 

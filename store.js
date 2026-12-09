@@ -86,7 +86,8 @@ export async function availability(service,barber,day,walk=false,exclude=0,now=b
   const start=mins(time),end=start+service.duration,blockedEnd=end+shop.gap;
   let reason='';
   if(!barber.active||!service.active||!service.staff.includes(barber.id))reason='งดบริการ';
-  else if(!walk&&(!online(shop,now)||!barber.online))reason='ปิดรับจอง';
+  else if(!walk&&!online(shop,now))reason='ร้านปิด';
+  else if(!walk&&!barber.online)reason='ช่างปิดรับจอง';
   else if(day===today&&time<=now.slice(11))reason='ผ่านแล้ว';
   else if(slots(shop.weekly).includes(String(weekday))||items.some(rule=>rule.kind==='closed'&&!rule.staff))reason='ร้านปิด';
   else if(slots(barber.weekly).includes(String(weekday))||items.some(rule=>rule.kind==='closed'&&rule.staff===barber.id))reason='ช่างหยุด';

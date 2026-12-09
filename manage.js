@@ -32,7 +32,7 @@ async function scheduleNotify(staff,days){
 export async function manage(kind,payload,user){return tx(async()=>{
  let id=Number(payload.id)||0;
  if(kind==='settings'){
-  const value=clean(payload,settings);
+  const value=clean(payload,{...settings,customerTypeStep:true});
   check(slots(value.slots).length&&value.advance<=90&&value.gap<=180,'ตรวจสอบรอบเวลาและช่วงจอง');
   check(!value.pausedUntil||/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value.pausedUntil),'ตรวจสอบเวลาที่จะเปิดรับจอง');
   const impacted=await scheduleConflicts(await config(),value,0,payload.reviewed);
@@ -49,6 +49,14 @@ export async function manage(kind,payload,user){return tx(async()=>{
    else id=Number((await run('INSERT INTO services(data) VALUES(?)',JSON.stringify(value))).lastInsertRowid);
   }
  }else if(kind==='staff'){
+  if(payload.remove){
+   const existing=(await users()).find(value=>value.id===id&&value.role==='staff');
+   check(existing,'ไม่พบช่าง');
+   await run('UPDATE users SET data=? WHERE id=?',JSON.stringify({...existing,active:false,online:false}),id);
+   await run('DELETE FROM sessions WHERE user=?',id);
+   for(const service of await services())if(service.staff.includes(id))await run('UPDATE services SET data=? WHERE id=?',JSON.stringify({...service,staff:service.staff.filter(staff=>staff!==id)}),service.id);
+   await audit(user,'staff_remove',{id});return {ok:true,id};
+  }
   const value=clean(payload,staffDefaults),allUsers=await users();
   check((!value.breakStart&&!value.breakEnd)||mins(value.breakStart)<mins(value.breakEnd),'ตรวจสอบเวลาพัก');
   check(typeof payload.login==='string'&&/^[\w.-]{2,60}$/.test(payload.login),'ตรวจสอบชื่อผู้ใช้');
@@ -79,7 +87,9 @@ export async function manage(kind,payload,user){return tx(async()=>{
    check(!value.staff||(await users()).some(barber=>barber.role==='staff'&&barber.id===value.staff),'ไม่พบช่าง');
    const affected=(await bookings()).filter(booking=>!['done','cancelled','no_show'].includes(booking.status)&&value.days.includes(booking.day)&&(!value.staff||value.staff===booking.staff)&&(value.kind==='closed'||value.kind==='block'&&overlap(mins(booking.time),mins(booking.time)+booking.duration,mins(value.open),mins(value.close))||value.kind==='hours'&&(mins(booking.time)<mins(value.open)||mins(booking.time)+booking.duration>mins(value.close))));
    if(affected.length&&affected.some(booking=>!payload.reviewed?.includes(booking.id)))return {affected};
-   await run('INSERT INTO rules(data) VALUES(?)',JSON.stringify(value));await scheduleNotify(value.staff,value.days);
+   if(!await one('SELECT id FROM rules WHERE data=?',JSON.stringify(value))){
+    await run('INSERT INTO rules(data) VALUES(?)',JSON.stringify(value));await scheduleNotify(value.staff,value.days);
+   }
   }
  }else if(kind==='ownerPush'){
   const current=(await users()).find(value=>value.id===user.id);current.allPush=Boolean(payload.enabled);

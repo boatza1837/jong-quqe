@@ -25,7 +25,7 @@ async function handler(req,res){
  const file=resolve(root,'.'+(html?'/index.html':upload?path.slice(8):path));
  if(!file.startsWith(root+sep)||!existsSync(file)||!statSync(file).isFile())fail('ไม่พบไฟล์',404);
  const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml'};
- res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'});if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res);return;
+ res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream','Cache-Control':html?'no-store':'public, max-age=300, stale-while-revalidate=600'});if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res);return;
  }
  const token=(req.headers.cookie||'').match(/(?:^|;\s*)ozzi=([\w-]+)/)?.[1];
  const session=token&&await one('SELECT user FROM sessions WHERE token=? AND expires>?',digest(token),Date.now());

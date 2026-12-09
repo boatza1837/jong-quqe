@@ -33,7 +33,7 @@ export async function tx(fn){
 
 let migration=readFileSync(new URL('./db/001.sql',import.meta.url),'utf8');
 if(remote)migration=migration.replace(/^PRAGMA journal_mode=WAL;\s*/i,'');
-await db.executeMultiple(migration);
+if(!(await db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='settings'")).rows.length)await db.executeMultiple(migration);
 
 export function fail(message,status=400){throw Object.assign(Error(message),{status})}
 export const random=()=>randomBytes(32).toString('base64url');
@@ -56,7 +56,7 @@ if(!await one('SELECT id FROM settings'))await tx(async()=>{
 
 export const keys=JSON.parse((await one("SELECT value FROM secrets WHERE name='vapid'")).value);
 export const unpack=row=>row&&({...JSON.parse(row.data),id:Number(row.id)});
-export const config=async()=>JSON.parse((await one('SELECT data FROM settings')).data);
+export const config=async()=>({customerTypeStep:true,...JSON.parse((await one('SELECT data FROM settings')).data)});
 export const users=async()=>(await all('SELECT id,login,role,data FROM users')).map(row=>({...unpack(row),login:row.login,role:row.role}));
 export const services=async()=>(await all('SELECT * FROM services')).map(unpack).sort((a,b)=>a.sort-b.sort);
 export const rules=async()=>(await all('SELECT * FROM rules ORDER BY id')).map(unpack);
@@ -71,8 +71,8 @@ export const book=row=>row&&({...unpack(row),staff:Number(row.staff),day:row.day
 export const bookings=async()=>(await all('SELECT * FROM bookings ORDER BY day,start')).map(book);
 export function online(settingsValue,now){return settingsValue.online&&(!settingsValue.pausedUntil||now>=settingsValue.pausedUntil)}
 
-export async function availability(service,barber,day,walk=false,exclude=0,now=bkk()){
- const [shop,allRules,busy]=await Promise.all([
+export async function availability(service,barber,day,walk=false,exclude=0,now=bkk(),snapshot){
+ const [shop,allRules,busy]=snapshot||await Promise.all([
   config(),rules(),all("SELECT start,finish FROM bookings WHERE staff=? AND day=? AND id<>? AND status NOT IN ('cancelled','no_show')",barber.id,day,exclude)
  ]);
  const today=now.slice(0,10);
@@ -112,9 +112,9 @@ export async function reminder(id,staff,day,time){
 }
 export async function autoSlots(service,day){
  const times=new Set();
- for(const barber of (await users()).filter(value=>value.role==='staff'&&value.active&&value.online&&service.staff.includes(value.id))){
-  for(const slot of await availability(service,barber,day))if(!slot.reason)times.add(slot.time);
- }
+ const [shop,allRules,staff,busy]=await Promise.all([config(),rules(),users(),all("SELECT staff,start,finish FROM bookings WHERE day=? AND status NOT IN ('cancelled','no_show')",day)]);
+ const barbers=staff.filter(value=>value.role==='staff'&&value.active&&value.online&&service.staff.includes(value.id));
+ for(const barber of barbers)for(const slot of await availability(service,barber,day,false,0,bkk(),[shop,allRules,busy.filter(row=>Number(row.staff)===barber.id)]))if(!slot.reason)times.add(slot.time);
  return [...times].sort().map(time=>({time,reason:''}));
 }
 

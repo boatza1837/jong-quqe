@@ -1,1 +1,1 @@
-{"name":"ozzi-barber","private":true,"version":"1.0.0","type":"module","engines":{"node":">=24.0.0"},"scripts":{"start":"node --env-file-if-exists=.env server.js","test":"node --test test/*.test.js"}}
+{"name":"ozzi-barber","private":true,"version":"1.0.0","type":"module","engines":{"node":"24.x"},"scripts":{"start":"node --env-file-if-exists=.env server.js","test":"node --test test/*.test.js"},"dependencies":{"@libsql/client":"^0.18.0"}}
